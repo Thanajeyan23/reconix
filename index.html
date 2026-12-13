@@ -1,0 +1,4440 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Reconix — Two-File Spreadsheet Reconciliation</title>
+
+    <!-- SheetJS with Style Support (xlsx-js-style) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+
+    <style>
+        :root {
+            --primary: #0366d6;
+            --primary-dark: #005cc5;
+            --bg: #f4f7f6;
+            --text: #333;
+            --border: #e1e4e8;
+
+            --success-bg: #d4edda;
+            --success-text: #1e7e34;
+
+            --danger-bg: #f8d7da;
+            --danger-text: #721c24;
+
+            --warning-bg: #fff3cd;
+            --warning-text: #856404;
+
+            --info-bg: #dbeafe;
+            --info-text: #1d4ed8;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        h1,
+        h2,
+        h3,
+        h4 {
+            color: #2c3e50;
+        }
+
+        h1 {
+            margin-top: 0;
+        }
+
+        .description {
+            color: #666;
+            margin-bottom: 25px;
+        }
+
+        /* =========================================
+           FILE UPLOAD
+        ========================================= */
+
+        .upload-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            border: 1px solid var(--border);
+            padding: 20px;
+            border-radius: 8px;
+            background: #fafbfc;
+        }
+
+        .card h3 {
+            margin-top: 0;
+            word-break: break-word;
+        }
+
+        .file-name {
+            margin-top: 10px;
+            padding: 10px;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: #555;
+            min-height: 40px;
+            word-break: break-word;
+        }
+
+        label {
+            font-weight: 600;
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+
+        select,
+        input[type="file"],
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #d1d5da;
+            background: white;
+        }
+
+        select:focus,
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .field-note {
+            font-size: 0.8em;
+            color: #777;
+            margin-top: 5px;
+        }
+
+        /* =========================================
+           VALUE FIELD AREA
+        ========================================= */
+
+        .value-fields-container {
+            margin-top: 15px;
+            padding: 15px;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        .value-field-row {
+            display: grid;
+            grid-template-columns: 50px 1fr;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .value-field-number {
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        /* =========================================
+           BUTTONS
+        ========================================= */
+
+        button {
+            cursor: pointer;
+        }
+
+        button.compare-btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            font-size: 1.1em;
+            font-weight: bold;
+            padding: 15px;
+            width: 100%;
+            border-radius: 4px;
+            transition: 0.2s;
+            margin-top: 10px;
+        }
+
+        button.compare-btn:hover {
+            background-color: var(--primary-dark);
+        }
+
+        .button-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .action-btn {
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            font-weight: 600;
+            color: white;
+        }
+
+        .export-btn {
+            background: #198754;
+        }
+
+        .export-btn:hover {
+            background: #146c43;
+        }
+
+        .pivot-btn {
+            background: #6f42c1;
+        }
+
+        .pivot-btn:hover {
+            background: #59339d;
+        }
+
+        /* =========================================
+           SUMMARY
+        ========================================= */
+
+        #summary-container {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .summary-card {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 18px;
+            background: #fafbfc;
+        }
+
+        .summary-title {
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .summary-value {
+            font-size: 1.25em;
+            font-weight: bold;
+            color: #2c3e50;
+            word-break: break-word;
+        }
+
+        /* =========================================
+           RESULTS CONTROLS
+        ========================================= */
+
+        #results-container {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .results-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .results-heading h2 {
+            margin-bottom: 5px;
+        }
+
+        .results-info {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .filter-bar {
+            display: grid;
+            grid-template-columns: 1fr 220px;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        /* =========================================
+           TABLE
+        ========================================= */
+
+        .table-container {
+            overflow-x: auto;
+            margin-top: 15px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+            white-space: nowrap;
+        }
+
+        th,
+        td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background-color: #f6f8fa;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+
+        #results-body tr:hover {
+            background-color: #f1f8ff;
+            cursor: pointer;
+        }
+
+        /* =========================================
+           STATUS
+        ========================================= */
+
+        .status-matched {
+            color: var(--success-text);
+            background: var(--success-bg);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .status-mismatch {
+            color: var(--danger-text);
+            background: var(--danger-bg);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .status-only {
+            color: var(--warning-text);
+            background: var(--warning-bg);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .positive {
+            color: #1e7e34;
+            font-weight: bold;
+        }
+
+        .negative {
+            color: #c0392b;
+            font-weight: bold;
+        }
+
+        /* =========================================
+           SUMMARY METRIC CARDS
+        ========================================= */
+
+        .status-metric-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .status-metric-card {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px 18px;
+            background: #ffffff;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+            user-select: none;
+        }
+
+        .status-metric-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .status-metric-card.active {
+            box-shadow: 0 0 0 2px var(--primary);
+            border-color: var(--primary);
+        }
+
+        .metric-title {
+            font-size: 0.85em;
+            color: #666;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin-bottom: 6px;
+        }
+
+        .metric-count {
+            font-size: 1.85em;
+            font-weight: bold;
+            color: #2c3e50;
+            line-height: 1.1;
+        }
+
+        .metric-sub {
+            font-size: 0.8em;
+            margin-top: 6px;
+            color: #777;
+        }
+
+        .metric-total {
+            border-left: 4px solid var(--primary);
+        }
+
+        .metric-matched {
+            border-left: 4px solid #28a745;
+        }
+        .metric-matched .metric-count {
+            color: #1e7e34;
+        }
+
+        .metric-mismatch {
+            border-left: 4px solid #dc3545;
+        }
+        .metric-mismatch .metric-count {
+            color: #c0392b;
+        }
+
+        .metric-only1 {
+            border-left: 4px solid #fd7e14;
+        }
+        .metric-only1 .metric-count {
+            color: #d9480f;
+        }
+
+        .metric-only2 {
+            border-left: 4px solid #6f42c1;
+        }
+        .metric-only2 .metric-count {
+            color: #59339d;
+        }
+
+        /* =========================================
+           DIAGNOSIS CARD
+        ========================================= */
+
+        .diagnosis-card {
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border: 1px solid var(--border);
+        }
+
+        .diagnosis-matched {
+            background-color: #f0fdf4;
+            border-color: #86efac;
+            color: #166534;
+        }
+
+        .diagnosis-mismatch {
+            background-color: #fef2f2;
+            border-color: #fca5a5;
+            color: #991b1b;
+        }
+
+        .diagnosis-only {
+            background-color: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+
+        .diagnosis-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .diagnosis-badge {
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .mismatch-reasons-list {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .mismatch-reason-item {
+            background: #ffffff;
+            border: 1px solid rgba(0, 0, 0, 0.12);
+            border-radius: 6px;
+            padding: 12px 16px;
+            color: #333;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+
+        .mismatch-reason-title {
+            font-weight: bold;
+            font-size: 0.95em;
+            margin-bottom: 6px;
+            color: #2c3e50;
+        }
+
+        .mismatch-reason-detail {
+            font-size: 0.9em;
+            line-height: 1.6;
+        }
+
+        .tx-alert {
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 6px;
+            font-size: 0.9em;
+            color: #333;
+            border-left: 3px solid #0366d6;
+        }
+
+        .highlight-mismatch-row {
+            background-color: #fff5f5 !important;
+            border-left: 4px solid #dc3545;
+        }
+
+        /* =========================================
+           BREAKDOWN
+        ========================================= */
+
+        #raw-data-panel {
+            display: none;
+            margin-top: 30px;
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            border: 2px solid #2c3e50;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .close-btn {
+            background: #d73a49;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            float: right;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .close-btn:hover {
+            background: #cb2431;
+        }
+
+        .drilldown-section {
+            margin-bottom: 25px;
+        }
+
+        .drilldown-section h4 {
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+            color: var(--primary);
+        }
+
+        .drilldown-table-wrapper {
+            overflow-x: auto;
+            max-height: 400px;
+            border: 1px solid var(--border);
+        }
+
+        .drilldown-table th {
+            background-color: #e1e4e8;
+            color: #24292e;
+            position: sticky;
+            top: 0;
+        }
+
+        .drilldown-table td {
+            font-family: monospace;
+            font-size: 0.95em;
+        }
+
+        /* =========================================
+           ERROR
+        ========================================= */
+
+        .message {
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 5px;
+            display: none;
+        }
+
+        .message-error {
+            background: var(--danger-bg);
+            color: var(--danger-text);
+        }
+
+        /* =========================================
+           RESPONSIVE
+        ========================================= */
+
+        @media (max-width: 1000px) {
+
+            .upload-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .summary-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .status-metric-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+        }
+
+        @media (max-width: 650px) {
+
+            body {
+                padding: 10px;
+            }
+
+            .container {
+                padding: 15px;
+            }
+
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .status-metric-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .filter-bar {
+                grid-template-columns: 1fr;
+            }
+
+            .value-field-row {
+                grid-template-columns: 35px 1fr;
+            }
+
+        }
+    </style>
+
+</head>
+
+
+<body>
+
+    <div class="container">
+
+        <h1>Reconix — Universal Two-File Reconciliation</h1>
+
+        <p class="description">
+            Upload any two Excel or CSV files. Select one or two comparison fields,
+            choose the number of value fields to reconcile, and generate a detailed
+            reconciliation report.
+        </p>
+
+
+        <!-- =====================================================
+         UPLOAD FILES
+    ====================================================== -->
+
+        <div class="upload-grid">
+
+
+            <!-- FILE 1 -->
+
+            <div class="card">
+
+                <h3 id="fileHeader1">File 1</h3>
+
+                <input type="file" id="file1" accept=".xlsx,.xls,.csv" onchange="handleFileUpload(event,1)">
+
+                <div id="fileName1" class="file-name">
+                    No file selected
+                </div>
+
+
+                <label>
+                    Select Sheet / Tab *
+                </label>
+
+                <select id="sheet1" onchange="handleSheetChange(1)">
+                    <option value="">Upload file first...</option>
+                </select>
+
+
+                <label>
+                    Comparison Field 1 *
+                </label>
+
+                <select id="key1a">
+                    <option>Upload file first...</option>
+                </select>
+
+
+                <label>
+                    Comparison Field 2
+                    <span style="font-weight:normal;color:#777;">
+                        (Optional)
+                    </span>
+                </label>
+
+                <select id="key1b">
+                    <option value="">
+                        None - Use only Field 1
+                    </option>
+                </select>
+
+
+                <div class="field-note">
+                    If Field 2 is selected, Field 1 and Field 2 are combined
+                    to create the comparison key.
+                </div>
+
+
+                <label>
+                    Number of Value Fields
+                </label>
+
+                <select id="valueCount" onchange="handleValueCountChange(1)">
+
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="6">6</option>
+                    <option value="7">7</option>
+                    <option value="8">8</option>
+                    <option value="9">9</option>
+                    <option value="10">10</option>
+
+                </select>
+
+
+                <label>
+                    Value Fields to Sum
+                </label>
+
+                <div id="valueFields1" class="value-fields-container"></div>
+
+            </div>
+
+
+            <!-- FILE 2 -->
+
+            <div class="card">
+
+                <h3 id="fileHeader2">File 2</h3>
+
+                <input type="file" id="file2" accept=".xlsx,.xls,.csv" onchange="handleFileUpload(event,2)">
+
+                <div id="fileName2" class="file-name">
+                    No file selected
+                </div>
+
+
+                <label>
+                    Select Sheet / Tab *
+                </label>
+
+                <select id="sheet2" onchange="handleSheetChange(2)">
+                    <option value="">Upload file first...</option>
+                </select>
+
+
+                <label>
+                    Comparison Field 1 *
+                </label>
+
+                <select id="key2a">
+                    <option>Upload file first...</option>
+                </select>
+
+
+                <label>
+                    Comparison Field 2
+                    <span style="font-weight:normal;color:#777;">
+                        (Optional)
+                    </span>
+                </label>
+
+                <select id="key2b">
+                    <option value="">
+                        None - Use only Field 1
+                    </option>
+                </select>
+
+
+                <div class="field-note">
+                    The comparison fields do not need to have the same
+                    column names in the two files.
+                </div>
+
+
+                <label>
+                    Number of Value Fields
+                </label>
+
+                <select id="valueCount2" onchange="handleValueCountChange(2)">
+
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="6">6</option>
+                    <option value="7">7</option>
+                    <option value="8">8</option>
+                    <option value="9">9</option>
+                    <option value="10">10</option>
+
+                </select>
+
+
+                <label>
+                    Value Fields to Sum
+                </label>
+
+                <div id="valueFields2" class="value-fields-container"></div>
+
+            </div>
+
+        </div>
+
+
+        <button class="compare-btn" onclick="processReconciliation()">
+            Generate Reconciliation Report
+        </button>
+
+
+        <div id="error-message" class="message message-error"></div>
+
+
+        <!-- =====================================================
+         SUMMARY
+    ====================================================== -->
+
+        <div id="summary-container">
+
+            <h2>Summary Overview</h2>
+
+            <!-- MATCH & MISMATCH STATUS METRIC CARDS -->
+            <div id="status-metric-grid" class="status-metric-grid"></div>
+
+            <h3 style="margin-top: 25px; margin-bottom: 12px; color: #2c3e50;">
+                Value Totals & Overall Differences
+            </h3>
+
+            <div id="summary-grid" class="summary-grid"></div>
+
+        </div>
+
+
+        <!-- =====================================================
+         RESULTS
+    ====================================================== -->
+
+        <div id="results-container">
+
+            <div class="results-heading">
+
+                <div>
+
+                    <h2>
+                        Reconciliation Result
+                    </h2>
+
+                    <div class="results-info">
+                        Difference = File 1 − File 2
+                    </div>
+
+                </div>
+
+
+                <div class="button-row">
+
+                    <button class="action-btn export-btn" onclick="exportTable()">
+                        Export as Table
+                    </button>
+
+
+                    <button class="action-btn pivot-btn" onclick="exportPivot()">
+                        Export as Pivot Table
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <!-- SEARCH AND FILTER -->
+
+            <div class="filter-bar">
+
+                <input type="text" id="searchBox" placeholder="Search comparison key..." oninput="applyFilters()">
+
+
+                <select id="statusFilter" onchange="applyFilters()">
+
+                    <option value="ALL">
+                        All Status
+                    </option>
+
+                    <option value="Matched">
+                        Matched
+                    </option>
+
+                    <option value="Mismatch">
+                        Mismatch
+                    </option>
+
+                    <option value="FILE1_ONLY">
+                        File 1 Only
+                    </option>
+
+                    <option value="FILE2_ONLY">
+                        File 2 Only
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <div class="table-container">
+
+                <table id="results-table">
+
+                    <thead id="results-head">
+                    </thead>
+
+                    <tbody id="results-body">
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+
+        <!-- =====================================================
+         BREAKDOWN
+    ====================================================== -->
+
+        <div id="raw-data-panel">
+
+            <button class="close-btn" onclick="closeBreakdown()">
+                Close View
+            </button>
+
+
+            <h2 id="raw-title" style="margin-top:0;">
+                Breakdown
+            </h2>
+
+            <!-- DETAILED MISMATCH DIAGNOSIS -->
+            <div id="mismatch-diagnosis-panel"></div>
+
+
+            <!-- VALUE COMPARISON -->
+
+            <div class="drilldown-section">
+
+                <h4>
+                    Value Comparison
+                </h4>
+
+                <div id="breakdown-summary" class="table-container"></div>
+
+            </div>
+
+
+            <!-- FILE 1 TRANSACTIONS -->
+
+            <div class="drilldown-section">
+
+                <h4 id="raw1-title">
+                    Transactions in File 1
+                </h4>
+
+                <div class="drilldown-table-wrapper" id="raw1"></div>
+
+            </div>
+
+
+            <!-- FILE 2 TRANSACTIONS -->
+
+            <div class="drilldown-section">
+
+                <h4 id="raw2-title">
+                    Transactions in File 2
+                </h4>
+
+                <div class="drilldown-table-wrapper" id="raw2"></div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <script>
+
+        /* =========================================================
+           GLOBAL VARIABLES
+        ========================================================= */
+
+        let rawData1 = [];
+        let rawData2 = [];
+
+        let workbook1 = null;
+        let workbook2 = null;
+
+        let selectedSheet1 = "";
+        let selectedSheet2 = "";
+
+        let fileName1 = "";
+        let fileName2 = "";
+
+        let aggregatedMap = {};
+
+        let selectedValueCount = 1;
+
+        let valueFields1 = [];
+        let valueFields2 = [];
+
+        const MATCH_TOLERANCE = 1;
+
+
+        /* =========================================================
+           INITIALIZE
+        ========================================================= */
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            function () {
+
+                createValueFields();
+
+            }
+        );
+
+
+        /* =========================================================
+           FILE UPLOAD
+        ========================================================= */
+
+        function handleFileUpload(event, fileNum) {
+
+            const file = event.target.files[0];
+
+            if (!file) {
+                return;
+            }
+
+
+            const reader = new FileReader();
+
+
+            reader.onload = function (e) {
+
+                try {
+
+                    const data =
+                        new Uint8Array(e.target.result);
+
+
+                    const workbook =
+                        XLSX.read(
+                            data,
+                            {
+                                type: "array",
+                                cellDates: true
+                            }
+                        );
+
+
+                    if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+
+                        showError(
+                            "The selected file does not contain any sheets."
+                        );
+
+                        return;
+                    }
+
+
+                    if (fileNum === 1) {
+
+                        workbook1 = workbook;
+
+                        fileName1 = file.name;
+
+                        document.getElementById(
+                            "fileHeader1"
+                        ).innerText = file.name;
+
+                        document.getElementById(
+                            "fileName1"
+                        ).innerText = file.name;
+
+
+                        populateSheetDropdown(
+                            workbook.SheetNames,
+                            1
+                        );
+
+                        loadSheetData(
+                            1,
+                            workbook.SheetNames[0]
+                        );
+
+                    }
+
+
+                    else {
+
+                        workbook2 = workbook;
+
+                        fileName2 = file.name;
+
+                        document.getElementById(
+                            "fileHeader2"
+                        ).innerText = file.name;
+
+                        document.getElementById(
+                            "fileName2"
+                        ).innerText = file.name;
+
+
+                        populateSheetDropdown(
+                            workbook.SheetNames,
+                            2
+                        );
+
+                        loadSheetData(
+                            2,
+                            workbook.SheetNames[0]
+                        );
+
+                    }
+
+
+                    resetReconciliationResults();
+
+                    hideError();
+
+                }
+
+                catch (error) {
+
+                    console.error(error);
+
+                    showError(
+                        "Unable to read the selected file."
+                    );
+
+                }
+
+            };
+
+
+            reader.readAsArrayBuffer(file);
+
+        }
+
+
+        /* =========================================================
+           SHEET SELECTION HANDLING
+        ========================================================= */
+
+        function populateSheetDropdown(sheetNames, fileNum) {
+
+            const select =
+                document.getElementById("sheet" + fileNum);
+
+            select.innerHTML = "";
+
+            sheetNames.forEach(
+                function (sheet) {
+
+                    select.add(
+                        new Option(
+                            sheet,
+                            sheet
+                        )
+                    );
+
+                }
+            );
+
+            if (sheetNames.length > 0) {
+
+                select.value =
+                    sheetNames[0];
+
+            }
+
+        }
+
+
+        function handleSheetChange(fileNum) {
+
+            const select =
+                document.getElementById("sheet" + fileNum);
+
+            const sheetName =
+                select.value;
+
+            if (!sheetName) {
+                return;
+            }
+
+            loadSheetData(fileNum, sheetName);
+
+            resetReconciliationResults();
+
+        }
+
+
+        function loadSheetData(fileNum, sheetName) {
+
+            const workbook =
+                fileNum === 1 ? workbook1 : workbook2;
+
+            if (!workbook) {
+                return;
+            }
+
+            const worksheet =
+                workbook.Sheets[sheetName];
+
+            if (!worksheet) {
+
+                showError(
+                    "Sheet '" + sheetName + "' could not be found."
+                );
+
+                return;
+
+            }
+
+            const json =
+                XLSX.utils.sheet_to_json(
+                    worksheet,
+                    {
+                        defval: ""
+                    }
+                );
+
+            if (json.length === 0) {
+
+                showError(
+                    "Sheet '" + sheetName + "' does not contain any data."
+                );
+
+                if (fileNum === 1) {
+
+                    rawData1 = [];
+
+                    selectedSheet1 = sheetName;
+
+                    populateComparisonDropdowns([], "key1a", "key1b");
+
+                    populateValueDropdowns([], "valueFields1");
+
+                } else {
+
+                    rawData2 = [];
+
+                    selectedSheet2 = sheetName;
+
+                    populateComparisonDropdowns([], "key2a", "key2b");
+
+                    populateValueDropdowns([], "valueFields2");
+
+                }
+
+                return;
+
+            }
+
+            hideError();
+
+            if (fileNum === 1) {
+
+                rawData1 = json;
+
+                selectedSheet1 = sheetName;
+
+                populateComparisonDropdowns(
+                    json,
+                    "key1a",
+                    "key1b"
+                );
+
+                populateValueDropdowns(
+                    json,
+                    "valueFields1"
+                );
+
+            } else {
+
+                rawData2 = json;
+
+                selectedSheet2 = sheetName;
+
+                populateComparisonDropdowns(
+                    json,
+                    "key2a",
+                    "key2b"
+                );
+
+                populateValueDropdowns(
+                    json,
+                    "valueFields2"
+                );
+
+            }
+
+        }
+
+
+        function resetReconciliationResults() {
+
+            aggregatedMap = {};
+
+            const summaryContainer =
+                document.getElementById("summary-container");
+
+            const resultsContainer =
+                document.getElementById("results-container");
+
+            const rawPanel =
+                document.getElementById("raw-data-panel");
+
+            if (summaryContainer) {
+                summaryContainer.style.display = "none";
+            }
+
+            if (resultsContainer) {
+                resultsContainer.style.display = "none";
+            }
+
+            if (rawPanel) {
+                rawPanel.style.display = "none";
+            }
+
+        }
+
+
+        /* =========================================================
+           POPULATE VALUE DROPDOWNS WRAPPER
+        ========================================================= */
+
+        function populateValueDropdowns(data, containerId) {
+
+            createValueDropdownContainer(containerId, data);
+
+        }
+
+
+        /* =========================================================
+           COMPARISON DROPDOWNS
+        ========================================================= */
+
+        function populateComparisonDropdowns(
+            data,
+            field1Id,
+            field2Id
+        ) {
+
+            const field1 =
+                document.getElementById(field1Id);
+
+
+            const field2 =
+                document.getElementById(field2Id);
+
+
+            field1.innerHTML = "";
+
+            field2.innerHTML =
+                '<option value="">None - Use only Field 1</option>';
+
+
+            if (!data || data.length === 0) {
+
+                field1.innerHTML =
+                    '<option value="">Upload file / select sheet first...</option>';
+
+                return;
+
+            }
+
+
+            const headers =
+                Object.keys(data[0]);
+
+
+            headers.forEach(
+                function (header) {
+
+                    field1.add(
+                        new Option(
+                            header,
+                            header
+                        )
+                    );
+
+
+                    field2.add(
+                        new Option(
+                            header,
+                            header
+                        )
+                    );
+
+                }
+            );
+
+
+            if (headers.length > 0) {
+
+                field1.value =
+                    headers[0];
+
+            }
+
+        }
+
+
+        /* =========================================================
+           CREATE VALUE FIELD DROPDOWNS & SYNC
+        ========================================================= */
+
+        function handleValueCountChange(sourceFileNum) {
+
+            const val1 =
+                document.getElementById("valueCount");
+
+            const val2 =
+                document.getElementById("valueCount2");
+
+            const count =
+                sourceFileNum === 1
+                    ? (val1 ? val1.value : 1)
+                    : (val2 ? val2.value : 1);
+
+            selectedValueCount =
+                parseInt(count) || 1;
+
+            if (val1) {
+                val1.value = selectedValueCount;
+            }
+
+            if (val2) {
+                val2.value = selectedValueCount;
+            }
+
+            createValueDropdownContainer(
+                "valueFields1",
+                rawData1
+            );
+
+            createValueDropdownContainer(
+                "valueFields2",
+                rawData2
+            );
+
+            resetReconciliationResults();
+
+        }
+
+
+        function createValueFields() {
+
+            const val1 =
+                document.getElementById("valueCount");
+
+            const val2 =
+                document.getElementById("valueCount2");
+
+            const count =
+                val1 ? val1.value : (val2 ? val2.value : 1);
+
+            selectedValueCount =
+                parseInt(count) || 1;
+
+            if (val1) {
+                val1.value = selectedValueCount;
+            }
+
+            if (val2) {
+                val2.value = selectedValueCount;
+            }
+
+            createValueDropdownContainer(
+                "valueFields1",
+                rawData1
+            );
+
+            createValueDropdownContainer(
+                "valueFields2",
+                rawData2
+            );
+
+        }
+
+
+        function createValueDropdownContainer(
+            containerId,
+            data
+        ) {
+
+            const container =
+                document.getElementById(containerId);
+
+
+            container.innerHTML = "";
+
+
+            if (!data || data.length === 0) {
+
+                container.innerHTML =
+                    '<div style="color:#777;">Upload file first...</div>';
+
+                return;
+            }
+
+
+            const headers =
+                Object.keys(data[0]);
+
+
+            for (
+                let i = 0;
+                i < selectedValueCount;
+                i++
+            ) {
+
+                const row =
+                    document.createElement("div");
+
+
+                row.className =
+                    "value-field-row";
+
+
+                const number =
+                    document.createElement("div");
+
+
+                number.className =
+                    "value-field-number";
+
+
+                number.innerText =
+                    "#" + (i + 1);
+
+
+                const select =
+                    document.createElement("select");
+
+
+                select.className =
+                    "value-field-select";
+
+
+                select.dataset.index =
+                    i;
+
+
+                select.innerHTML =
+                    '<option value="">Select value field...</option>';
+
+
+                headers.forEach(
+                    function (header) {
+
+                        select.add(
+                            new Option(
+                                header,
+                                header
+                            )
+                        );
+
+                    }
+                );
+
+
+                /*
+                 * Automatically select likely numeric
+                 * columns where possible.
+                 */
+
+                const numericColumn =
+                    findNumericColumn(
+                        data,
+                        headers,
+                        i
+                    );
+
+
+                if (numericColumn) {
+
+                    select.value =
+                        numericColumn;
+
+                }
+                else if (
+                    headers[i]
+                ) {
+
+                    select.value =
+                        headers[i];
+
+                }
+
+
+                row.appendChild(number);
+
+                row.appendChild(select);
+
+                container.appendChild(row);
+
+            }
+
+        }
+
+
+        /* =========================================================
+           FIND NUMERIC COLUMN
+        ========================================================= */
+
+        function findNumericColumn(
+            data,
+            headers,
+            index
+        ) {
+
+            const numericHeaders = [];
+
+
+            headers.forEach(
+                function (header) {
+
+                    let numericCount = 0;
+                    let checkedCount = 0;
+
+
+                    for (
+                        let i = 0;
+                        i < Math.min(
+                            data.length,
+                            20
+                        );
+                        i++
+                    ) {
+
+                        const value =
+                            data[i][header];
+
+
+                        if (
+                            value !== "" &&
+                            value !== null &&
+                            value !== undefined
+                        ) {
+
+                            checkedCount++;
+
+
+                            if (
+                                isNumeric(value)
+                            ) {
+
+                                numericCount++;
+
+                            }
+
+                        }
+
+                    }
+
+
+                    if (
+                        checkedCount > 0 &&
+                        numericCount /
+                        checkedCount >= 0.6
+                    ) {
+
+                        numericHeaders.push(
+                            header
+                        );
+
+                    }
+
+                }
+            );
+
+
+            return numericHeaders[index]
+                || numericHeaders[0]
+                || null;
+
+        }
+
+
+        /* =========================================================
+           GET SELECTED VALUE FIELDS
+        ========================================================= */
+
+        function getSelectedValueFields(
+            containerId
+        ) {
+
+            const selects =
+                document.querySelectorAll(
+                    "#" +
+                    containerId +
+                    " .value-field-select"
+                );
+
+
+            return Array.from(selects)
+                .map(
+                    function (select) {
+                        return select.value;
+                    }
+                );
+
+        }
+
+
+        /* =========================================================
+           NUMERIC CHECK
+        ========================================================= */
+
+        function isNumeric(value) {
+
+            if (
+                typeof value === "number"
+            ) {
+
+                return Number.isFinite(value);
+
+            }
+
+
+            if (
+                typeof value !== "string"
+            ) {
+
+                return false;
+
+            }
+
+
+            const cleaned =
+                value
+                    .replace(/,/g, "")
+                    .replace(/₹/g, "")
+                    .trim();
+
+
+            if (cleaned === "") {
+
+                return false;
+
+            }
+
+
+            return Number.isFinite(
+                Number(cleaned)
+            );
+
+        }
+
+
+        /* =========================================================
+           NUMBER PARSER
+        ========================================================= */
+
+        function parseNum(value) {
+
+            if (
+                value === null ||
+                value === undefined ||
+                value === ""
+            ) {
+
+                return 0;
+
+            }
+
+
+            if (
+                typeof value === "number"
+            ) {
+
+                return Number.isFinite(value)
+                    ? value
+                    : 0;
+
+            }
+
+
+            let cleaned =
+                String(value)
+                    .replace(/₹/g, "")
+                    .replace(/,/g, "")
+                    .trim();
+
+
+            if (
+                cleaned.startsWith("(") &&
+                cleaned.endsWith(")")
+            ) {
+
+                cleaned =
+                    "-" +
+                    cleaned.substring(
+                        1,
+                        cleaned.length - 1
+                    );
+
+            }
+
+
+            const number =
+                parseFloat(cleaned);
+
+
+            return Number.isFinite(number)
+                ? number
+                : 0;
+
+        }
+
+
+        /* =========================================================
+           NORMALIZE KEY
+        ========================================================= */
+
+        function normalizeKeyValue(value) {
+
+            if (
+                value === null ||
+                value === undefined
+            ) {
+
+                return "";
+
+            }
+
+
+            return String(value)
+                .trim()
+                .replace(/\s+/g, " ")
+                .toUpperCase();
+
+        }
+
+
+        /* =========================================================
+           CREATE COMPARISON KEY
+           
+           FIELD 2 IS OPTIONAL
+        ========================================================= */
+
+        function createComparisonKey(
+            row,
+            field1,
+            field2
+        ) {
+
+            const value1 =
+                normalizeKeyValue(
+                    row[field1]
+                );
+
+
+            if (
+                !field2
+            ) {
+
+                return value1;
+
+            }
+
+
+            const value2 =
+                normalizeKeyValue(
+                    row[field2]
+                );
+
+
+            return (
+                value1 +
+                " | " +
+                value2
+            );
+
+        }
+
+
+        /* =========================================================
+           MAIN RECONCILIATION
+        ========================================================= */
+
+        function processReconciliation() {
+
+            hideError();
+
+
+            if (
+                rawData1.length === 0 ||
+                rawData2.length === 0
+            ) {
+
+                showError(
+                    "Please upload both files first."
+                );
+
+                return;
+
+            }
+
+
+            const key1a =
+                document.getElementById(
+                    "key1a"
+                ).value;
+
+
+            const key1b =
+                document.getElementById(
+                    "key1b"
+                ).value;
+
+
+            const key2a =
+                document.getElementById(
+                    "key2a"
+                ).value;
+
+
+            const key2b =
+                document.getElementById(
+                    "key2b"
+                ).value;
+
+
+            if (!key1a || !key2a) {
+
+                showError(
+                    "Comparison Field 1 is required for both files."
+                );
+
+                return;
+
+            }
+
+
+            valueFields1 =
+                getSelectedValueFields(
+                    "valueFields1"
+                );
+
+
+            valueFields2 =
+                getSelectedValueFields(
+                    "valueFields2"
+                );
+
+
+            if (
+                valueFields1.some(
+                    value => !value
+                ) ||
+                valueFields2.some(
+                    value => !value
+                )
+            ) {
+
+                showError(
+                    "Please select all value fields for both files."
+                );
+
+                return;
+
+            }
+
+
+            /*
+             * Same number of value fields
+             */
+
+            if (
+                valueFields1.length !==
+                valueFields2.length
+            ) {
+
+                showError(
+                    "Both files must have the same number of value fields."
+                );
+
+                return;
+
+            }
+
+
+            aggregatedMap = {};
+
+
+            /* =====================================================
+               FILE 1
+            ====================================================== */
+
+            rawData1.forEach(
+                function (row) {
+
+                    const key =
+                        createComparisonKey(
+                            row,
+                            key1a,
+                            key1b
+                        );
+
+
+                    if (
+                        !aggregatedMap[key]
+                    ) {
+
+                        aggregatedMap[key] =
+                            createEmptyAggregation();
+
+                    }
+
+
+                    for (
+                        let i = 0;
+                        i < valueFields1.length;
+                        i++
+                    ) {
+
+                        aggregatedMap[key]
+                            .file1Values[i] +=
+                            parseNum(
+                                row[
+                                valueFields1[i]
+                                ]
+                            );
+
+                    }
+
+
+                    aggregatedMap[key]
+                        .raw1.push(row);
+
+                }
+            );
+
+
+            /* =====================================================
+               FILE 2
+            ====================================================== */
+
+            rawData2.forEach(
+                function (row) {
+
+                    const key =
+                        createComparisonKey(
+                            row,
+                            key2a,
+                            key2b
+                        );
+
+
+                    if (
+                        !aggregatedMap[key]
+                    ) {
+
+                        aggregatedMap[key] =
+                            createEmptyAggregation();
+
+                    }
+
+
+                    for (
+                        let i = 0;
+                        i < valueFields2.length;
+                        i++
+                    ) {
+
+                        aggregatedMap[key]
+                            .file2Values[i] +=
+                            parseNum(
+                                row[
+                                valueFields2[i]
+                                ]
+                            );
+
+                    }
+
+
+                    aggregatedMap[key]
+                        .raw2.push(row);
+
+                }
+            );
+
+
+            renderSummary();
+
+            renderResultsHeader();
+
+            renderTable();
+
+        }
+
+
+        /* =========================================================
+           EMPTY AGGREGATION
+        ========================================================= */
+
+        function createEmptyAggregation() {
+
+            return {
+
+                file1Values:
+                    Array(
+                        selectedValueCount
+                    ).fill(0),
+
+                file2Values:
+                    Array(
+                        selectedValueCount
+                    ).fill(0),
+
+                raw1: [],
+
+                raw2: []
+
+            };
+
+        }
+
+
+        /* =========================================================
+           SORT
+           
+           0-9 first, A-Z after.
+           Natural numeric ordering.
+        ========================================================= */
+
+        function sortKeys(keys) {
+
+            return keys.sort(
+                function (a, b) {
+
+                    const aFirst =
+                        a.trim().charAt(0);
+
+
+                    const bFirst =
+                        b.trim().charAt(0);
+
+
+                    const aNumber =
+                        /^[0-9]/.test(aFirst);
+
+
+                    const bNumber =
+                        /^[0-9]/.test(bFirst);
+
+
+                    if (
+                        aNumber &&
+                        !bNumber
+                    ) {
+
+                        return -1;
+
+                    }
+
+
+                    if (
+                        !aNumber &&
+                        bNumber
+                    ) {
+
+                        return 1;
+
+                    }
+
+
+                    return a.localeCompare(
+                        b,
+                        undefined,
+                        {
+                            numeric: true,
+                            sensitivity: "base"
+                        }
+                    );
+
+                }
+            );
+
+        }
+
+
+        /* =========================================================
+           STATUS FOR ONE VALUE
+        ========================================================= */
+
+        function getValueStatus(
+            file1Value,
+            file2Value
+        ) {
+
+            const difference =
+                file1Value -
+                file2Value;
+
+
+            if (
+                file1Value === 0 &&
+                file2Value !== 0
+            ) {
+
+                return {
+                    status: "FILE2_ONLY",
+                    text: fileName2 +
+                        " Only",
+                    className: "status-only"
+                };
+
+            }
+
+
+            if (
+                file2Value === 0 &&
+                file1Value !== 0
+            ) {
+
+                return {
+                    status: "FILE1_ONLY",
+                    text: fileName1 +
+                        " Only",
+                    className: "status-only"
+                };
+
+            }
+
+
+            if (
+                Math.abs(
+                    difference
+                ) <= MATCH_TOLERANCE
+            ) {
+
+                return {
+                    status: "Matched",
+                    text: "Matched",
+                    className: "status-matched"
+                };
+
+            }
+
+
+            return {
+                status: "Mismatch",
+                text: "Mismatch",
+                className: "status-mismatch"
+            };
+
+        }
+
+
+        /* =========================================================
+           OVERALL ROW STATUS
+        ========================================================= */
+
+        function getOverallStatus(data) {
+
+            const file1Exists =
+                data.raw1.length > 0;
+
+
+            const file2Exists =
+                data.raw2.length > 0;
+
+
+            if (
+                file1Exists &&
+                !file2Exists
+            ) {
+
+                return {
+                    filter: "FILE1_ONLY",
+                    text: fileName1 +
+                        " Only",
+                    className: "status-only"
+                };
+
+            }
+
+
+            if (
+                !file1Exists &&
+                file2Exists
+            ) {
+
+                return {
+                    filter: "FILE2_ONLY",
+                    text: fileName2 +
+                        " Only",
+                    className: "status-only"
+                };
+
+            }
+
+
+            let allMatched = true;
+
+
+            for (
+                let i = 0;
+                i < selectedValueCount;
+                i++
+            ) {
+
+                if (
+                    Math.abs(
+                        data.file1Values[i] -
+                        data.file2Values[i]
+                    ) > MATCH_TOLERANCE
+                ) {
+
+                    allMatched = false;
+
+                    break;
+
+                }
+
+            }
+
+
+            if (allMatched) {
+
+                return {
+                    filter: "Matched",
+                    text: "Matched",
+                    className: "status-matched"
+                };
+
+            }
+
+
+            return {
+                filter: "Mismatch",
+                text: "Mismatch",
+                className: "status-mismatch"
+            };
+
+        }
+
+
+        /* =========================================================
+           FORMAT CURRENCY
+        ========================================================= */
+
+        function formatCurrency(value) {
+
+            const number =
+                Number(value) || 0;
+
+
+            const absolute =
+                Math.abs(number)
+                    .toLocaleString(
+                        "en-IN",
+                        {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        }
+                    );
+
+
+            if (
+                number < 0
+            ) {
+
+                return "-₹" + absolute;
+
+            }
+
+
+            return "₹" + absolute;
+
+        }
+
+
+        /* =========================================================
+           SUMMARY
+        ========================================================= */
+
+        function renderSummary() {
+
+            const keys =
+                Object.keys(aggregatedMap);
+
+            const totalKeys =
+                keys.length;
+
+            let matchedCount = 0;
+            let mismatchCount = 0;
+            let file1OnlyCount = 0;
+            let file2OnlyCount = 0;
+
+            keys.forEach(function (key) {
+                const data = aggregatedMap[key];
+                const overall = getOverallStatus(data);
+                if (overall.filter === "Matched") {
+                    matchedCount++;
+                } else if (overall.filter === "Mismatch") {
+                    mismatchCount++;
+                } else if (overall.filter === "FILE1_ONLY") {
+                    file1OnlyCount++;
+                } else if (overall.filter === "FILE2_ONLY") {
+                    file2OnlyCount++;
+                }
+            });
+
+            /* =====================================================
+               STATUS METRIC CARDS
+            ====================================================== */
+
+            const metricGrid =
+                document.getElementById("status-metric-grid");
+
+            const currentFilter =
+                document.getElementById("statusFilter") ? document.getElementById("statusFilter").value : "ALL";
+
+            metricGrid.innerHTML = `
+                <div class="status-metric-card metric-total ${currentFilter === 'ALL' ? 'active' : ''}" id="metric-ALL" onclick="filterByMetric('ALL')">
+                    <div class="metric-title">Total Records</div>
+                    <div class="metric-count">${totalKeys}</div>
+                    <div class="metric-sub">100% of keys • Click to view all</div>
+                </div>
+
+                <div class="status-metric-card metric-matched ${currentFilter === 'Matched' ? 'active' : ''}" id="metric-Matched" onclick="filterByMetric('Matched')">
+                    <div class="metric-title">Matched Records</div>
+                    <div class="metric-count">${matchedCount}</div>
+                    <div class="metric-sub">${totalKeys > 0 ? ((matchedCount / totalKeys) * 100).toFixed(1) : 0}% of total • Click to filter</div>
+                </div>
+
+                <div class="status-metric-card metric-mismatch ${currentFilter === 'Mismatch' ? 'active' : ''}" id="metric-Mismatch" onclick="filterByMetric('Mismatch')">
+                    <div class="metric-title">Mismatches</div>
+                    <div class="metric-count">${mismatchCount}</div>
+                    <div class="metric-sub">${totalKeys > 0 ? ((mismatchCount / totalKeys) * 100).toFixed(1) : 0}% of total • Click to diagnose</div>
+                </div>
+
+                <div class="status-metric-card metric-only1 ${currentFilter === 'FILE1_ONLY' ? 'active' : ''}" id="metric-FILE1_ONLY" onclick="filterByMetric('FILE1_ONLY')">
+                    <div class="metric-title">${escapeHTML(fileName1)} Only</div>
+                    <div class="metric-count">${file1OnlyCount}</div>
+                    <div class="metric-sub">Missing in ${escapeHTML(fileName2)} • Click to filter</div>
+                </div>
+
+                <div class="status-metric-card metric-only2 ${currentFilter === 'FILE2_ONLY' ? 'active' : ''}" id="metric-FILE2_ONLY" onclick="filterByMetric('FILE2_ONLY')">
+                    <div class="metric-title">${escapeHTML(fileName2)} Only</div>
+                    <div class="metric-count">${file2OnlyCount}</div>
+                    <div class="metric-sub">Missing in ${escapeHTML(fileName1)} • Click to filter</div>
+                </div>
+            `;
+
+            /* =====================================================
+               FINANCIAL VALUE TOTALS
+            ====================================================== */
+
+            const container =
+                document.getElementById(
+                    "summary-grid"
+                );
+
+
+            container.innerHTML = "";
+
+
+            for (
+                let i = 0;
+                i < selectedValueCount;
+                i++
+            ) {
+
+                let file1Total = 0;
+                let file2Total = 0;
+
+
+                Object.values(
+                    aggregatedMap
+                ).forEach(
+                    function (data) {
+
+                        file1Total +=
+                            data.file1Values[i];
+
+
+                        file2Total +=
+                            data.file2Values[i];
+
+                    }
+                );
+
+
+                const difference =
+                    file1Total -
+                    file2Total;
+
+
+                const card =
+                    document.createElement(
+                        "div"
+                    );
+
+
+                card.className =
+                    "summary-card";
+
+
+                card.innerHTML = `
+
+                <div class="summary-title">
+                    Value ${i + 1}
+                </div>
+
+                <div style="
+                    font-size:0.8em;
+                    color:#666;
+                    margin-bottom:8px;
+                ">
+                    ${escapeHTML(valueFields1[i])}
+                    vs
+                    ${escapeHTML(valueFields2[i])}
+                </div>
+
+                <div style="margin-bottom:6px;">
+                    <strong>
+                        ${escapeHTML(fileName1)}
+                    </strong>
+                    ${selectedSheet1 ? `<br><small style="color:#555;">Sheet: <em>${escapeHTML(selectedSheet1)}</em></small>` : ""}
+                    <br>
+                    ${formatCurrency(file1Total)}
+                </div>
+
+                <div style="margin-bottom:6px;">
+                    <strong>
+                        ${escapeHTML(fileName2)}
+                    </strong>
+                    ${selectedSheet2 ? `<br><small style="color:#555;">Sheet: <em>${escapeHTML(selectedSheet2)}</em></small>` : ""}
+                    <br>
+                    ${formatCurrency(file2Total)}
+                </div>
+
+                <div class="${difference < 0
+                        ? "negative"
+                        : difference > 0
+                            ? "positive"
+                            : ""
+                    }">
+                    Difference:
+                    ${formatCurrency(difference)}
+                </div>
+
+            `;
+
+
+                container.appendChild(card);
+
+            }
+
+
+            document.getElementById(
+                "summary-container"
+            ).style.display = "block";
+
+        }
+
+
+        /* =========================================================
+           METRIC CARD CLICK FILTER
+        ========================================================= */
+
+        function filterByMetric(statusType) {
+
+            const filterSelect =
+                document.getElementById("statusFilter");
+
+            if (filterSelect) {
+                filterSelect.value = statusType;
+                applyFilters();
+            }
+
+            document.querySelectorAll(".status-metric-card").forEach(function (card) {
+                card.classList.remove("active");
+            });
+
+            const activeCard =
+                document.getElementById("metric-" + statusType);
+
+            if (activeCard) {
+                activeCard.classList.add("active");
+            }
+
+            const resultsContainer =
+                document.getElementById("results-container");
+
+            if (resultsContainer) {
+                resultsContainer.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                });
+            }
+
+        }
+
+
+        /* =========================================================
+           GET MISMATCH DIAGNOSIS & ROOT CAUSE
+        ========================================================= */
+
+        function getMismatchDiagnosis(data) {
+
+            const overall =
+                getOverallStatus(data);
+
+            const result = {
+                overall: overall,
+                mismatchedFields: [],
+                matchedFields: [],
+                summaryText: "",
+                badgeHtml: "",
+                mismatchedFieldsSummary: "",
+                raw1Count: data.raw1.length,
+                raw2Count: data.raw2.length
+            };
+
+            if (overall.filter === "FILE1_ONLY") {
+                result.summaryText = "Key missing in " + fileName2 + " (found only in " + fileName1 + ")";
+                result.badgeHtml = `<span style="color:#d9480f;font-weight:600;font-size:0.88em;">⚠️ Missing in ${escapeHTML(fileName2)}</span>`;
+                return result;
+            }
+
+            if (overall.filter === "FILE2_ONLY") {
+                result.summaryText = "Key missing in " + fileName1 + " (found only in " + fileName2 + ")";
+                result.badgeHtml = `<span style="color:#59339d;font-weight:600;font-size:0.88em;">⚠️ Missing in ${escapeHTML(fileName1)}</span>`;
+                return result;
+            }
+
+            for (let i = 0; i < selectedValueCount; i++) {
+                const f1 = data.file1Values[i];
+                const f2 = data.file2Values[i];
+                const diff = f1 - f2;
+                const absDiff = Math.abs(diff);
+                const name1 = valueFields1[i] || ("Value " + (i + 1));
+                const name2 = valueFields2[i] || ("Value " + (i + 1));
+                const isMismatched = absDiff > MATCH_TOLERANCE;
+
+                const fieldInfo = {
+                    index: i,
+                    name1: name1,
+                    name2: name2,
+                    f1: f1,
+                    f2: f2,
+                    diff: diff,
+                    absDiff: absDiff,
+                    isMismatched: isMismatched
+                };
+
+                if (isMismatched) {
+                    result.mismatchedFields.push(fieldInfo);
+                } else {
+                    result.matchedFields.push(fieldInfo);
+                }
+            }
+
+            if (result.mismatchedFields.length === 0) {
+                result.summaryText = "All values matched within tolerance (±" + MATCH_TOLERANCE + ")";
+                result.badgeHtml = `<span style="color:#1e7e34;font-size:0.88em;font-weight:600;">✓ All values matched</span>`;
+            } else {
+                const names = result.mismatchedFields.map(function (item) {
+                    const label = item.name1 === item.name2 ? item.name1 : (item.name1 + " vs " + item.name2);
+                    return label + " (" + (item.diff > 0 ? "+" : "") + formatCurrency(item.diff) + ")";
+                });
+                result.mismatchedFieldsSummary = names.join(", ");
+                result.summaryText = "Mismatch in: " + result.mismatchedFieldsSummary;
+                result.badgeHtml = `<span style="color:#c0392b;font-weight:bold;font-size:0.88em;">❌ Discrepancy: ${escapeHTML(result.mismatchedFieldsSummary)}</span><br><small style="color:#777;">Click to see detailed root cause</small>`;
+            }
+
+            return result;
+
+        }
+
+
+        /* =========================================================
+           RESULT HEADER
+        ========================================================= */
+
+        function renderResultsHeader() {
+
+            const head =
+                document.getElementById(
+                    "results-head"
+                );
+
+
+            let html = `
+
+            <tr>
+
+                <th>
+                    Unique Comparison Key
+                </th>
+        `;
+
+
+            for (
+                let i = 0;
+                i < selectedValueCount;
+                i++
+            ) {
+
+                html += `
+
+                <th>
+                    ${escapeHTML(
+                    fileName1
+                )}
+                    ${selectedSheet1 ? `<br><small style="font-weight:normal;color:#555;">[${escapeHTML(selectedSheet1)}]</small>` : ""}
+                    <br>
+                    ${escapeHTML(
+                    valueFields1[i]
+                )}
+                </th>
+
+                <th>
+                    ${escapeHTML(
+                    fileName2
+                )}
+                    ${selectedSheet2 ? `<br><small style="font-weight:normal;color:#555;">[${escapeHTML(selectedSheet2)}]</small>` : ""}
+                    <br>
+                    ${escapeHTML(
+                    valueFields2[i]
+                )}
+                </th>
+
+                <th>
+                    Difference
+                    <br>
+                    Value ${i + 1}
+                </th>
+
+                <th>
+                    Status
+                    <br>
+                    Value ${i + 1}
+                </th>
+
+            `;
+
+            }
+
+
+            html += `
+
+                <th>
+                    Overall Status
+                </th>
+
+                <th>
+                    Mismatch Reason & Diagnosis
+                </th>
+
+            </tr>
+
+        `;
+
+
+            head.innerHTML = html;
+
+        }
+
+
+        /* =========================================================
+           RENDER TABLE
+        ========================================================= */
+
+        function renderTable() {
+
+            const tbody =
+                document.getElementById(
+                    "results-body"
+                );
+
+
+            tbody.innerHTML = "";
+
+
+            const sortedKeys =
+                sortKeys(
+                    Object.keys(
+                        aggregatedMap
+                    )
+                );
+
+
+            sortedKeys.forEach(
+                function (key) {
+
+                    const data =
+                        aggregatedMap[key];
+
+
+                    const overall =
+                        getOverallStatus(
+                            data
+                        );
+
+
+                    const tr =
+                        document.createElement(
+                            "tr"
+                        );
+
+
+                    tr.dataset.key =
+                        key;
+
+
+                    tr.dataset.status =
+                        overall.filter;
+
+
+                    let html = `
+
+                    <td>
+                        <strong>
+                            ${escapeHTML(key)}
+                        </strong>
+                    </td>
+
+                `;
+
+
+                    for (
+                        let i = 0;
+                        i < selectedValueCount;
+                        i++
+                    ) {
+
+                        const file1Value =
+                            data.file1Values[i];
+
+
+                        const file2Value =
+                            data.file2Values[i];
+
+
+                        const difference =
+                            file1Value -
+                            file2Value;
+
+
+                        const status =
+                            getValueStatus(
+                                file1Value,
+                                file2Value
+                            );
+
+
+                        const differenceClass =
+                            difference < 0
+                                ? "negative"
+                                : difference > 0
+                                    ? "positive"
+                                    : "";
+
+
+                        html += `
+
+                        <td>
+                            ${formatCurrency(
+                            file1Value
+                        )}
+                        </td>
+
+                        <td>
+                            ${formatCurrency(
+                            file2Value
+                        )}
+                        </td>
+
+                        <td class="${differenceClass}">
+                            ${formatCurrency(
+                            difference
+                        )}
+                        </td>
+
+                        <td>
+                            <span class="${status.className
+                            }">
+                                ${escapeHTML(
+                                status.text
+                            )}
+                            </span>
+                        </td>
+
+                    `;
+
+                    }
+
+
+                    const diag =
+                        getMismatchDiagnosis(data);
+
+                    html += `
+
+                    <td>
+                        <span class="${overall.className
+                        }">
+                            ${escapeHTML(
+                            overall.text
+                        )}
+                        </span>
+                    </td>
+
+                    <td>
+                        ${diag.badgeHtml}
+                    </td>
+
+                `;
+
+
+                    tr.innerHTML =
+                        html;
+
+
+                    tr.onclick =
+                        function () {
+
+                            showRawData(
+                                key
+                            );
+
+                        };
+
+
+                    tbody.appendChild(
+                        tr
+                    );
+
+                }
+            );
+
+
+            document.getElementById(
+                "results-container"
+            ).style.display =
+                "block";
+
+
+            applyFilters();
+
+        }
+
+
+        /* =========================================================
+           SEARCH + FILTER
+        ========================================================= */
+
+        function applyFilters() {
+
+            const search =
+                document.getElementById(
+                    "searchBox"
+                ).value
+                    .trim()
+                    .toUpperCase();
+
+
+            const status =
+                document.getElementById(
+                    "statusFilter"
+                ).value;
+
+
+            document.querySelectorAll(".status-metric-card").forEach(function (card) {
+                card.classList.remove("active");
+            });
+
+            const activeCard =
+                document.getElementById("metric-" + status);
+
+            if (activeCard) {
+                activeCard.classList.add("active");
+            }
+
+
+            const rows =
+                document.querySelectorAll(
+                    "#results-body tr"
+                );
+
+
+            rows.forEach(
+                function (row) {
+
+                    const key =
+                        String(
+                            row.dataset.key
+                        ).toUpperCase();
+
+
+                    const rowStatus =
+                        row.dataset.status;
+
+
+                    const searchMatch =
+                        !search ||
+                        key.includes(
+                            search
+                        );
+
+
+                    const statusMatch =
+                        status === "ALL" ||
+                        rowStatus === status;
+
+
+                    row.style.display =
+                        searchMatch &&
+                            statusMatch
+                            ? ""
+                            : "none";
+
+                }
+            );
+
+        }
+
+
+        /* =========================================================
+           BREAKDOWN
+        ========================================================= */
+
+        function showRawData(key) {
+
+            const panel =
+                document.getElementById(
+                    "raw-data-panel"
+                );
+
+
+            const data =
+                aggregatedMap[key];
+
+
+            panel.style.display =
+                "block";
+
+
+            document.getElementById(
+                "raw-title"
+            ).innerText =
+                "Breakdown for: " +
+                key;
+
+
+            const diag =
+                getMismatchDiagnosis(data);
+
+            /* =========================================
+               DIAGNOSIS & ROOT CAUSE EXPLANATION
+            ========================================= */
+
+            const diagContainer =
+                document.getElementById(
+                    "mismatch-diagnosis-panel"
+                );
+
+            let diagHTML = "";
+
+            if (diag.overall.filter === "Matched") {
+
+                diagHTML = `
+                    <div class="diagnosis-card diagnosis-matched">
+                        <div class="diagnosis-header">
+                            <span class="diagnosis-badge status-matched">✓ MATCHED</span>
+                            <h3 style="margin:0;">Comparison Key Reconciled Successfully</h3>
+                        </div>
+                        <p style="margin:6px 0 10px 0;line-height:1.5;">
+                            All <strong>${selectedValueCount}</strong> value field(s) match within the allowable tolerance limit (±${formatCurrency(MATCH_TOLERANCE)}).
+                        </p>
+                        <div class="tx-alert" style="background:#e8f5e9;border-color:#28a745;">
+                            📊 <strong>Transaction Count:</strong> 
+                            ${escapeHTML(fileName1)} has <strong>${data.raw1.length}</strong> record(s), and 
+                            ${escapeHTML(fileName2)} has <strong>${data.raw2.length}</strong> record(s).
+                        </div>
+                    </div>
+                `;
+
+            } else if (diag.overall.filter === "FILE1_ONLY") {
+
+                diagHTML = `
+                    <div class="diagnosis-card diagnosis-only">
+                        <div class="diagnosis-header">
+                            <span class="diagnosis-badge status-only">⚠️ ${escapeHTML(fileName1)} ONLY</span>
+                            <h3 style="margin:0;">Missing in ${escapeHTML(fileName2)}</h3>
+                        </div>
+                        <p style="margin:6px 0 10px 0;line-height:1.5;">
+                            This comparison key exists in <strong>${escapeHTML(fileName1)}</strong> (${data.raw1.length} transaction(s)), but is <strong>completely absent</strong> from <strong>${escapeHTML(fileName2)}</strong>.
+                        </p>
+                        <div class="tx-alert">
+                            🔍 <strong>Action Required:</strong> Check if this entry is missing from ${escapeHTML(fileName2)} or if the comparison key column has differing values.
+                        </div>
+                    </div>
+                `;
+
+            } else if (diag.overall.filter === "FILE2_ONLY") {
+
+                diagHTML = `
+                    <div class="diagnosis-card diagnosis-only">
+                        <div class="diagnosis-header">
+                            <span class="diagnosis-badge status-only">⚠️ ${escapeHTML(fileName2)} ONLY</span>
+                            <h3 style="margin:0;">Missing in ${escapeHTML(fileName1)}</h3>
+                        </div>
+                        <p style="margin:6px 0 10px 0;line-height:1.5;">
+                            This comparison key exists in <strong>${escapeHTML(fileName2)}</strong> (${data.raw2.length} transaction(s)), but is <strong>completely absent</strong> from <strong>${escapeHTML(fileName1)}</strong>.
+                        </p>
+                        <div class="tx-alert">
+                            🔍 <strong>Action Required:</strong> Check if this entry is missing from ${escapeHTML(fileName1)} or if the comparison key column has differing values.
+                        </div>
+                    </div>
+                `;
+
+            } else {
+
+                // MISMATCH
+                let reasonsListHTML = "";
+
+                diag.mismatchedFields.forEach(function (field) {
+                    const direction = field.f1 > field.f2
+                        ? `${escapeHTML(fileName1)} is higher by ${formatCurrency(field.absDiff)}`
+                        : `${escapeHTML(fileName2)} is higher by ${formatCurrency(field.absDiff)}`;
+
+                    reasonsListHTML += `
+                        <div class="mismatch-reason-item">
+                            <div class="mismatch-reason-title">
+                                ❌ <strong>Value Field ${field.index + 1}: ${escapeHTML(field.name1)}</strong> 
+                                ${field.name1 !== field.name2 ? `(vs ${escapeHTML(field.name2)})` : ''}
+                            </div>
+                            <div class="mismatch-reason-detail">
+                                <div>• <strong>${escapeHTML(fileName1)}:</strong> ${formatCurrency(field.f1)}</div>
+                                <div>• <strong>${escapeHTML(fileName2)}:</strong> ${formatCurrency(field.f2)}</div>
+                                <div>• <strong>Variance (${escapeHTML(fileName1)} − ${escapeHTML(fileName2)}):</strong> 
+                                    <span class="${field.diff < 0 ? 'negative' : 'positive'}">
+                                        <strong>${formatCurrency(field.diff)}</strong>
+                                    </span> 
+                                    (${direction})
+                                </div>
+                                <div style="margin-top:4px;color:#c0392b;font-weight:600;">
+                                    • <strong>Root Cause:</strong> Net variance of ${formatCurrency(field.absDiff)} exceeds the acceptable tolerance threshold (±${MATCH_TOLERANCE}).
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                const txNote = data.raw1.length !== data.raw2.length
+                    ? `📌 <strong>Transaction Volume Discrepancy:</strong> ${escapeHTML(fileName1)} contains <strong>${data.raw1.length}</strong> record(s), whereas ${escapeHTML(fileName2)} contains <strong>${data.raw2.length}</strong> record(s). Check the transaction line items below to verify if any items are missing, duplicated, or entered with different amounts.`
+                    : `📌 <strong>Transaction Volume:</strong> Both files contain <strong>${data.raw1.length}</strong> record(s) under this key, but the numerical sums do not match.`;
+
+                diagHTML = `
+                    <div class="diagnosis-card diagnosis-mismatch">
+                        <div class="diagnosis-header">
+                            <span class="diagnosis-badge status-mismatch">⚠️ MISMATCH ROOT CAUSE ANALYSIS</span>
+                            <h3 style="margin:0;">Discrepancy in ${diag.mismatchedFields.length} of ${selectedValueCount} Value Field(s)</h3>
+                        </div>
+                        <p style="margin:6px 0 10px 0;line-height:1.5;">
+                            The following value field(s) triggered the mismatch for key <strong>"${escapeHTML(key)}"</strong>:
+                        </p>
+
+                        <div class="mismatch-reasons-list">
+                            ${reasonsListHTML}
+                        </div>
+
+                        <div class="tx-alert" style="background:#fff3cd;border-color:#ffc107;">
+                            ${txNote}
+                        </div>
+                    </div>
+                `;
+
+            }
+
+            diagContainer.innerHTML = diagHTML;
+
+            /* =========================================
+               VALUE COMPARISON TABLE
+            ========================================= */
+
+            let summaryHTML = `
+
+            <table>
+
+                <thead>
+
+                    <tr>
+
+                        <th>
+                            Value Field
+                        </th>
+
+                        <th>
+                            ${escapeHTML(
+                fileName1
+            )}
+                            ${selectedSheet1 ? ` [${escapeHTML(selectedSheet1)}]` : ""}
+                        </th>
+
+                        <th>
+                            ${escapeHTML(
+                fileName2
+            )}
+                            ${selectedSheet2 ? ` [${escapeHTML(selectedSheet2)}]` : ""}
+                        </th>
+
+                        <th>
+                            Difference
+                        </th>
+
+                        <th>
+                            Status
+                        </th>
+
+                        <th>
+                            Error Explanation / Diagnosis
+                        </th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+        `;
+
+
+            for (
+                let i = 0;
+                i < selectedValueCount;
+                i++
+            ) {
+
+                const file1Value =
+                    data.file1Values[i];
+
+
+                const file2Value =
+                    data.file2Values[i];
+
+
+                const difference =
+                    file1Value -
+                    file2Value;
+
+
+                const status =
+                    getValueStatus(
+                        file1Value,
+                        file2Value
+                    );
+
+
+                const differenceClass =
+                    difference < 0
+                        ? "negative"
+                        : difference > 0
+                            ? "positive"
+                            : "";
+
+                let explanation = "";
+                let rowHighlightClass = "";
+
+                if (Math.abs(difference) <= MATCH_TOLERANCE) {
+                    explanation = `<span style="color:#1e7e34;font-size:0.9em;">✓ Within tolerance limit (±${MATCH_TOLERANCE})</span>`;
+                } else if (file1Value === 0 && file2Value !== 0) {
+                    explanation = `<span style="color:#856404;font-size:0.9em;font-weight:600;">⚠️ Zero in ${escapeHTML(fileName1)}</span>`;
+                    rowHighlightClass = "highlight-mismatch-row";
+                } else if (file2Value === 0 && file1Value !== 0) {
+                    explanation = `<span style="color:#856404;font-size:0.9em;font-weight:600;">⚠️ Zero in ${escapeHTML(fileName2)}</span>`;
+                    rowHighlightClass = "highlight-mismatch-row";
+                } else {
+                    const higherFile = difference > 0 ? escapeHTML(fileName1) : escapeHTML(fileName2);
+                    explanation = `<span style="color:#c0392b;font-weight:600;font-size:0.9em;">❌ Net discrepancy of ${formatCurrency(Math.abs(difference))} (${higherFile} is higher)</span>`;
+                    rowHighlightClass = "highlight-mismatch-row";
+                }
+
+
+                summaryHTML += `
+
+                <tr class="${rowHighlightClass}">
+
+                    <td>
+                        <strong>
+                            ${escapeHTML(
+                    valueFields1[i]
+                )}
+                        </strong>
+
+                        <br>
+
+                        <small>
+                            vs
+                            ${escapeHTML(
+                    valueFields2[i]
+                )}
+                        </small>
+                    </td>
+
+                    <td>
+                        ${formatCurrency(
+                    file1Value
+                )}
+                    </td>
+
+                    <td>
+                        ${formatCurrency(
+                    file2Value
+                )}
+                    </td>
+
+                    <td class="${differenceClass}">
+                        ${formatCurrency(
+                    difference
+                )}
+                    </td>
+
+                    <td>
+                        <span class="${status.className
+                    }">
+                            ${escapeHTML(
+                        status.text
+                    )}
+                        </span>
+                    </td>
+
+                    <td>
+                        ${explanation}
+                    </td>
+
+                </tr>
+
+            `;
+
+            }
+
+
+            summaryHTML += `
+
+                </tbody>
+
+            </table>
+
+        `;
+
+
+            document.getElementById(
+                "breakdown-summary"
+            ).innerHTML =
+                summaryHTML;
+
+
+            /* =========================================
+               TRANSACTION TABLES
+            ========================================= */
+
+            document.getElementById(
+                "raw1-title"
+            ).innerText =
+                "Transactions in " +
+                fileName1 +
+                (selectedSheet1 ? " [" + selectedSheet1 + "]" : "");
+
+
+            document.getElementById(
+                "raw2-title"
+            ).innerText =
+                "Transactions in " +
+                fileName2 +
+                (selectedSheet2 ? " [" + selectedSheet2 + "]" : "");
+
+
+            document.getElementById(
+                "raw1"
+            ).innerHTML =
+                jsonToTable(
+                    data.raw1
+                );
+
+
+            document.getElementById(
+                "raw2"
+            ).innerHTML =
+                jsonToTable(
+                    data.raw2
+                );
+
+
+            panel.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+
+        }
+
+
+        /* =========================================================
+           JSON TO TABLE
+        ========================================================= */
+
+        function jsonToTable(dataArray) {
+
+            if (
+                !dataArray ||
+                dataArray.length === 0
+            ) {
+
+                return `
+
+                <p style="
+                    padding:15px;
+                    color:#666;
+                ">
+                    No transactions found in this file.
+                </p>
+
+            `;
+
+            }
+
+
+            let headers = [];
+
+
+            dataArray.forEach(
+                function (row) {
+
+                    Object.keys(row)
+                        .forEach(
+                            function (key) {
+
+                                if (
+                                    !headers.includes(
+                                        key
+                                    )
+                                ) {
+
+                                    headers.push(
+                                        key
+                                    );
+
+                                }
+
+                            }
+                        );
+
+                }
+            );
+
+
+            let html =
+                '<table class="drilldown-table">';
+
+
+            html +=
+                "<thead><tr>";
+
+
+            headers.forEach(
+                function (header) {
+
+                    html +=
+                        "<th>" +
+                        escapeHTML(header) +
+                        "</th>";
+
+                }
+            );
+
+
+            html +=
+                "</tr></thead><tbody>";
+
+
+            dataArray.forEach(
+                function (row) {
+
+                    html +=
+                        "<tr>";
+
+
+                    headers.forEach(
+                        function (header) {
+
+                            let value =
+                                row[header];
+
+
+                            if (
+                                value === undefined ||
+                                value === null
+                            ) {
+
+                                value = "";
+
+                            }
+
+
+                            if (
+                                typeof value === "number"
+                            ) {
+
+                                value =
+                                    value.toLocaleString(
+                                        "en-IN",
+                                        {
+                                            minimumFractionDigits:
+                                                Number.isInteger(value)
+                                                    ? 0
+                                                    : 2,
+                                            maximumFractionDigits: 2
+                                        }
+                                    );
+
+                            }
+
+
+                            html +=
+                                "<td>" +
+                                escapeHTML(value) +
+                                "</td>";
+
+                        }
+                    );
+
+
+                    html +=
+                        "</tr>";
+
+                }
+            );
+
+
+            html +=
+                "</tbody></table>";
+
+
+            return html;
+
+        }
+
+
+        /* =========================================================
+           EXPORT AS TABLE
+           
+           Detailed row-level reconciliation.
+        ========================================================= */
+
+        function exportTable() {
+
+            if (
+                Object.keys(
+                    aggregatedMap
+                ).length === 0
+            ) {
+
+                alert(
+                    "Please generate the reconciliation first."
+                );
+
+                return;
+
+            }
+
+
+            const output = [];
+
+
+            const sortedKeys =
+                sortKeys(
+                    Object.keys(
+                        aggregatedMap
+                    )
+                );
+
+
+            sortedKeys.forEach(
+                function (key) {
+
+                    const data =
+                        aggregatedMap[key];
+
+
+                    const overall =
+                        getOverallStatus(
+                            data
+                        );
+
+
+                    const row = {
+
+                        "Unique Comparison Key":
+                            key
+
+                    };
+
+
+                    for (
+                        let i = 0;
+                        i < selectedValueCount;
+                        i++
+                    ) {
+
+                        const difference =
+                            data.file1Values[i] -
+                            data.file2Values[i];
+
+
+                        const status =
+                            getValueStatus(
+                                data.file1Values[i],
+                                data.file2Values[i]
+                            );
+
+
+                        row[
+                            fileName1 +
+                            (selectedSheet1 ? " [" + selectedSheet1 + "]" : "") +
+                            " - " +
+                            valueFields1[i]
+                        ] =
+                            data.file1Values[i];
+
+
+                        row[
+                            fileName2 +
+                            (selectedSheet2 ? " [" + selectedSheet2 + "]" : "") +
+                            " - " +
+                            valueFields2[i]
+                        ] =
+                            data.file2Values[i];
+
+
+                        row[
+                            "Difference - Value " +
+                            (i + 1)
+                        ] =
+                            difference;
+
+
+                        row[
+                            "Status - Value " +
+                            (i + 1)
+                        ] =
+                            status.text;
+
+                    }
+
+
+                    const diag =
+                        getMismatchDiagnosis(data);
+
+                    row[
+                        "Overall Status"
+                    ] =
+                        overall.text;
+
+                    row[
+                        "Mismatch Reason & Diagnosis"
+                    ] =
+                        diag.summaryText;
+
+
+                    output.push(row);
+
+                }
+            );
+
+
+            const worksheet =
+                XLSX.utils.json_to_sheet(
+                    output
+                );
+
+
+            applyExcelTableStyles(worksheet);
+
+
+            const workbook =
+                XLSX.utils.book_new();
+
+
+            XLSX.utils.book_append_sheet(
+                workbook,
+                worksheet,
+                "Reconciliation"
+            );
+
+
+            XLSX.writeFile(
+                workbook,
+                "Reconciliation_Table.xlsx"
+            );
+
+        }
+
+
+        /* =========================================================
+           EXPORT AS PIVOT TABLE
+            Compact pivot-style summary with Grand Totals and Source Data sheet.
+        ========================================================= */
+
+        function exportPivot() {
+
+            if (
+                Object.keys(
+                    aggregatedMap
+                ).length === 0
+            ) {
+
+                alert(
+                    "Please generate the reconciliation first."
+                );
+
+                return;
+
+            }
+
+            const key1a =
+                document.getElementById(
+                    "key1a"
+                ).value;
+
+            const key1b =
+                document.getElementById(
+                    "key1b"
+                ).value;
+
+            const key2a =
+                document.getElementById(
+                    "key2a"
+                ).value;
+
+            const key2b =
+                document.getElementById(
+                    "key2b"
+                ).value;
+
+            const output = [];
+
+            const grandTotals = {
+                file1: Array(selectedValueCount).fill(0),
+                file2: Array(selectedValueCount).fill(0)
+            };
+
+            const sortedKeys =
+                sortKeys(
+                    Object.keys(
+                        aggregatedMap
+                    )
+                );
+
+            /* =====================================================
+               PIVOT DATA ROWS
+            ====================================================== */
+
+            sortedKeys.forEach(
+                function (key) {
+
+                    const data =
+                        aggregatedMap[key];
+
+                    const overall =
+                        getOverallStatus(
+                            data
+                        );
+
+                    const row = {
+                        "Row Labels": key
+                    };
+
+                    for (
+                        let i = 0;
+                        i < selectedValueCount;
+                        i++
+                    ) {
+
+                        const f1 = data.file1Values[i];
+                        const f2 = data.file2Values[i];
+                        const diff = f1 - f2;
+
+                        grandTotals.file1[i] += f1;
+                        grandTotals.file2[i] += f2;
+
+                        const status =
+                            getValueStatus(f1, f2);
+
+                        row[
+                            "Sum of " +
+                            fileName1 +
+                            (selectedSheet1 ? " [" + selectedSheet1 + "]" : "") +
+                            " (" +
+                            valueFields1[i] +
+                            ")"
+                        ] = f1;
+
+                        row[
+                            "Sum of " +
+                            fileName2 +
+                            (selectedSheet2 ? " [" + selectedSheet2 + "]" : "") +
+                            " (" +
+                            valueFields2[i] +
+                            ")"
+                        ] = f2;
+
+                        row[
+                            "Variance / Difference (" +
+                            valueFields1[i] +
+                            " vs " +
+                            valueFields2[i] +
+                            ")"
+                        ] = diff;
+
+                        row[
+                            "Status (Value " +
+                            (i + 1) +
+                            ")"
+                        ] = status.text;
+
+                    }
+
+                    const diag =
+                        getMismatchDiagnosis(data);
+
+                    row["Overall Status"] =
+                        overall.text;
+
+                    row["Mismatch Reason & Diagnosis"] =
+                        diag.summaryText;
+
+                    output.push(row);
+
+                }
+            );
+
+            /* =====================================================
+               AUTHENTIC EXCEL PIVOT: GRAND TOTAL ROW
+            ====================================================== */
+
+            const grandTotalRow = {
+                "Row Labels": "Grand Total"
+            };
+
+            let allGrandMatched = true;
+
+            for (
+                let i = 0;
+                i < selectedValueCount;
+                i++
+            ) {
+
+                const sum1 = grandTotals.file1[i];
+                const sum2 = grandTotals.file2[i];
+                const totalDiff = sum1 - sum2;
+
+                grandTotalRow[
+                    "Sum of " +
+                    fileName1 +
+                    (selectedSheet1 ? " [" + selectedSheet1 + "]" : "") +
+                    " (" +
+                    valueFields1[i] +
+                    ")"
+                ] = sum1;
+
+                grandTotalRow[
+                    "Sum of " +
+                    fileName2 +
+                    (selectedSheet2 ? " [" + selectedSheet2 + "]" : "") +
+                    " (" +
+                    valueFields2[i] +
+                    ")"
+                ] = sum2;
+
+                grandTotalRow[
+                    "Variance / Difference (" +
+                    valueFields1[i] +
+                    " vs " +
+                    valueFields2[i] +
+                    ")"
+                ] = totalDiff;
+
+                const st =
+                    Math.abs(totalDiff) <= MATCH_TOLERANCE
+                        ? "Matched"
+                        : "Mismatch";
+
+                if (st !== "Matched") {
+                    allGrandMatched = false;
+                }
+
+                grandTotalRow[
+                    "Status (Value " +
+                    (i + 1) +
+                    ")"
+                ] = st;
+
+            }
+
+            grandTotalRow["Overall Status"] =
+                allGrandMatched ? "Matched" : "Mismatch";
+
+            grandTotalRow["Mismatch Reason & Diagnosis"] =
+                allGrandMatched
+                    ? "All grand totals matched within tolerance"
+                    : "Grand total mismatch detected across value fields";
+
+            output.push(grandTotalRow);
+
+            /* =====================================================
+               SOURCE DATA SHEET (For 1-Click Excel Pivot Table Wizard)
+            ====================================================== */
+
+            const sourceData = [];
+
+            rawData1.forEach(function (r, idx) {
+                const srcRow = {
+                    "Source File": fileName1,
+                    "Sheet": selectedSheet1 || "Default",
+                    "File Row": idx + 1,
+                    "Comparison Key": createComparisonKey(r, key1a, key1b)
+                };
+                valueFields1.forEach(function (vf, vIdx) {
+                    srcRow["Value " + (vIdx + 1) + " (" + vf + ")"] = parseNum(r[vf]);
+                });
+                sourceData.push(srcRow);
+            });
+
+            rawData2.forEach(function (r, idx) {
+                const srcRow = {
+                    "Source File": fileName2,
+                    "Sheet": selectedSheet2 || "Default",
+                    "File Row": idx + 1,
+                    "Comparison Key": createComparisonKey(r, key2a, key2b)
+                };
+                valueFields2.forEach(function (vf, vIdx) {
+                    srcRow["Value " + (vIdx + 1) + " (" + vf + ")"] = parseNum(r[vf]);
+                });
+                sourceData.push(srcRow);
+            });
+
+            /* =====================================================
+               BUILD MULTI-SHEET WORKBOOK
+            ====================================================== */
+
+            const pivotWorksheet =
+                XLSX.utils.json_to_sheet(output);
+
+            applyExcelPivotStyles(pivotWorksheet);
+
+            const sourceWorksheet =
+                XLSX.utils.json_to_sheet(sourceData);
+
+            applyExcelTableStyles(sourceWorksheet);
+
+            const workbook =
+                XLSX.utils.book_new();
+
+            XLSX.utils.book_append_sheet(
+                workbook,
+                pivotWorksheet,
+                "Pivot Table"
+            );
+
+            XLSX.utils.book_append_sheet(
+                workbook,
+                sourceWorksheet,
+                "Pivot Source Data"
+            );
+
+            XLSX.writeFile(
+                workbook,
+                "Reconciliation_Pivot.xlsx"
+            );
+
+        }
+
+
+        /* =========================================================
+           APPLY EXCEL PIVOT TABLE STYLES
+           - Authentic Excel PivotTable styling (PivotStyleMedium)
+           - Deep Blue/Navy bold header with white text
+           - Accounting number formatting with clean borders
+           - Grand Total row with thin top and double bottom border
+        ========================================================= */
+
+        function applyExcelPivotStyles(worksheet) {
+
+            if (!worksheet || !worksheet["!ref"]) {
+                return;
+            }
+
+            const range =
+                XLSX.utils.decode_range(worksheet["!ref"]);
+
+            const darkThinBorder = {
+                top: { style: "thin", color: { rgb: "000000" } },
+                bottom: { style: "thin", color: { rgb: "000000" } },
+                left: { style: "thin", color: { rgb: "000000" } },
+                right: { style: "thin", color: { rgb: "000000" } }
+            };
+
+            const pivotHeaderStyle = {
+                font: {
+                    name: "Segoe UI",
+                    sz: 11,
+                    bold: true,
+                    color: { rgb: "FFFFFF" }
+                },
+                fill: {
+                    fgColor: { rgb: "2F5597" } // Excel Pivot Navy Blue
+                },
+                border: {
+                    top: { style: "medium", color: { rgb: "000000" } },
+                    bottom: { style: "medium", color: { rgb: "000000" } },
+                    left: { style: "thin", color: { rgb: "000000" } },
+                    right: { style: "thin", color: { rgb: "000000" } }
+                },
+                alignment: {
+                    vertical: "center",
+                    horizontal: "center",
+                    wrapText: true
+                }
+            };
+
+            const dataTextStyle = {
+                font: {
+                    name: "Segoe UI",
+                    sz: 10,
+                    color: { rgb: "000000" }
+                },
+                border: darkThinBorder,
+                alignment: {
+                    vertical: "center",
+                    horizontal: "left"
+                }
+            };
+
+            const dataNumStyle = {
+                font: {
+                    name: "Segoe UI",
+                    sz: 10,
+                    color: { rgb: "000000" }
+                },
+                border: darkThinBorder,
+                alignment: {
+                    vertical: "center",
+                    horizontal: "right"
+                },
+                numFmt: "#,##0.00;(#,##0.00);\"-\""
+            };
+
+            const dataStatusStyle = {
+                font: {
+                    name: "Segoe UI",
+                    sz: 10,
+                    bold: true,
+                    color: { rgb: "000000" }
+                },
+                border: darkThinBorder,
+                alignment: {
+                    vertical: "center",
+                    horizontal: "center"
+                }
+            };
+
+            const grandTotalStyle = {
+                font: {
+                    name: "Segoe UI",
+                    sz: 11,
+                    bold: true,
+                    color: { rgb: "000000" }
+                },
+                fill: {
+                    fgColor: { rgb: "EAEEF3" } // Subtle pivot total accent
+                },
+                border: {
+                    top: { style: "thin", color: { rgb: "000000" } },
+                    bottom: { style: "double", color: { rgb: "000000" } }, // Accounting double underline
+                    left: { style: "thin", color: { rgb: "000000" } },
+                    right: { style: "thin", color: { rgb: "000000" } }
+                },
+                alignment: {
+                    vertical: "center",
+                    horizontal: "right"
+                },
+                numFmt: "#,##0.00;(#,##0.00);\"-\""
+            };
+
+            worksheet["!cols"] = [];
+
+            for (let c = range.s.c; c <= range.e.c; c++) {
+
+                let maxLen = 12;
+
+                for (let r = range.s.r; r <= range.e.r; r++) {
+
+                    const cellAddress =
+                        XLSX.utils.encode_cell({ r: r, c: c });
+
+                    let cell = worksheet[cellAddress];
+
+                    if (!cell) {
+                        cell = { t: "s", v: "" };
+                        worksheet[cellAddress] = cell;
+                    }
+
+                    if (r === range.s.r) {
+                        // Header row
+                        cell.s = JSON.parse(JSON.stringify(pivotHeaderStyle));
+                        if (c === range.s.c) cell.s.border.left = { style: "medium", color: { rgb: "000000" } };
+                        if (c === range.e.c) cell.s.border.right = { style: "medium", color: { rgb: "000000" } };
+
+                        maxLen = Math.max(maxLen, String(cell.v || "").length);
+                    }
+                    else if (r === range.e.r) {
+                        // Grand Total row (last row)
+                        cell.s = JSON.parse(JSON.stringify(grandTotalStyle));
+                        if (c === range.s.c) {
+                            cell.s.alignment.horizontal = "left";
+                            cell.s.border.left = { style: "medium", color: { rgb: "000000" } };
+                        }
+                        if (c === range.e.c) {
+                            cell.s.border.right = { style: "medium", color: { rgb: "000000" } };
+                            cell.s.alignment.horizontal = "center";
+                        }
+
+                        maxLen = Math.max(maxLen, String(cell.v !== undefined && cell.v !== null ? cell.v : "").length);
+                    }
+                    else {
+                        // Regular data rows
+                        const val = cell.v;
+                        const isNum = typeof val === "number";
+                        const isStatus = typeof val === "string" && (val === "Matched" || val === "Mismatch" || val.endsWith("Only"));
+
+                        if (isStatus) {
+                            cell.s = JSON.parse(JSON.stringify(dataStatusStyle));
+                        }
+                        else if (isNum) {
+                            cell.s = JSON.parse(JSON.stringify(dataNumStyle));
+                        }
+                        else {
+                            cell.s = JSON.parse(JSON.stringify(dataTextStyle));
+                        }
+
+                        if (c === range.s.c) cell.s.border.left = { style: "medium", color: { rgb: "000000" } };
+                        if (c === range.e.c) cell.s.border.right = { style: "medium", color: { rgb: "000000" } };
+
+                        maxLen = Math.max(maxLen, String(val !== undefined && val !== null ? val : "").length);
+                    }
+
+                }
+
+                worksheet["!cols"].push({
+                    wch: Math.min(Math.max(maxLen + 4, 14), 45)
+                });
+
+            }
+
+        }
+
+
+        /* =========================================================
+           APPLY EXCEL TABLE STYLES
+           - Bold column headers with clear eye-catching background
+           - Visible dark borders around all cells and table boundaries
+           - Auto-fitted column widths
+        ========================================================= */
+
+        function applyExcelTableStyles(worksheet) {
+
+            if (!worksheet || !worksheet["!ref"]) {
+                return;
+            }
+
+            const range =
+                XLSX.utils.decode_range(worksheet["!ref"]);
+
+            const darkThinBorder = {
+                top: { style: "thin", color: { rgb: "000000" } },
+                bottom: { style: "thin", color: { rgb: "000000" } },
+                left: { style: "thin", color: { rgb: "000000" } },
+                right: { style: "thin", color: { rgb: "000000" } }
+            };
+
+            const headerStyle = {
+                font: {
+                    name: "Segoe UI",
+                    sz: 11,
+                    bold: true,
+                    color: { rgb: "000000" }
+                },
+                fill: {
+                    fgColor: { rgb: "D9E1F2" }
+                },
+                border: {
+                    top: { style: "medium", color: { rgb: "000000" } },
+                    bottom: { style: "medium", color: { rgb: "000000" } },
+                    left: { style: "thin", color: { rgb: "000000" } },
+                    right: { style: "thin", color: { rgb: "000000" } }
+                },
+                alignment: {
+                    vertical: "center",
+                    horizontal: "center",
+                    wrapText: true
+                }
+            };
+
+            const textStyle = {
+                font: {
+                    name: "Segoe UI",
+                    sz: 10,
+                    color: { rgb: "000000" }
+                },
+                border: darkThinBorder,
+                alignment: {
+                    vertical: "center",
+                    horizontal: "left"
+                }
+            };
+
+            const numberStyle = {
+                font: {
+                    name: "Segoe UI",
+                    sz: 10,
+                    color: { rgb: "000000" }
+                },
+                border: darkThinBorder,
+                alignment: {
+                    vertical: "center",
+                    horizontal: "right"
+                },
+                numFmt: "#,##0.00"
+            };
+
+            const statusStyle = {
+                font: {
+                    name: "Segoe UI",
+                    sz: 10,
+                    bold: true,
+                    color: { rgb: "000000" }
+                },
+                border: darkThinBorder,
+                alignment: {
+                    vertical: "center",
+                    horizontal: "center"
+                }
+            };
+
+            worksheet["!cols"] = [];
+
+            for (let c = range.s.c; c <= range.e.c; c++) {
+
+                let maxLen = 12;
+
+                for (let r = range.s.r; r <= range.e.r; r++) {
+
+                    const cellAddress =
+                        XLSX.utils.encode_cell({ r: r, c: c });
+
+                    let cell = worksheet[cellAddress];
+
+                    if (!cell) {
+                        cell = { t: "s", v: "" };
+                        worksheet[cellAddress] = cell;
+                    }
+
+                    if (r === range.s.r) {
+                        // Header row
+                        cell.s = JSON.parse(JSON.stringify(headerStyle));
+                        if (c === range.s.c) cell.s.border.left = { style: "medium", color: { rgb: "000000" } };
+                        if (c === range.e.c) cell.s.border.right = { style: "medium", color: { rgb: "000000" } };
+
+                        maxLen = Math.max(maxLen, String(cell.v || "").length);
+                    }
+                    else {
+                        // Data rows
+                        const val = cell.v;
+                        const isNum = typeof val === "number";
+                        const isStatus = typeof val === "string" && (val === "Matched" || val === "Mismatch" || val.endsWith("Only"));
+
+                        if (isStatus) {
+                            cell.s = JSON.parse(JSON.stringify(statusStyle));
+                        }
+                        else if (isNum) {
+                            cell.s = JSON.parse(JSON.stringify(numberStyle));
+                        }
+                        else {
+                            cell.s = JSON.parse(JSON.stringify(textStyle));
+                        }
+
+                        // Outer bounding lines
+                        if (c === range.s.c) cell.s.border.left = { style: "medium", color: { rgb: "000000" } };
+                        if (c === range.e.c) cell.s.border.right = { style: "medium", color: { rgb: "000000" } };
+                        if (r === range.e.r) cell.s.border.bottom = { style: "medium", color: { rgb: "000000" } };
+
+                        maxLen = Math.max(maxLen, String(val !== undefined && val !== null ? val : "").length);
+                    }
+
+                }
+
+                worksheet["!cols"].push({
+                    wch: Math.min(Math.max(maxLen + 4, 14), 45)
+                });
+
+            }
+
+        }
+
+
+        /* =========================================================
+           ESCAPE HTML
+        ========================================================= */
+
+        function escapeHTML(value) {
+
+            return String(value)
+                .replace(
+                    /&/g,
+                    "&amp;"
+                )
+                .replace(
+                    /</g,
+                    "&lt;"
+                )
+                .replace(
+                    />/g,
+                    "&gt;"
+                )
+                .replace(
+                    /"/g,
+                    "&quot;"
+                )
+                .replace(
+                    /'/g,
+                    "&#039;"
+                );
+
+        }
+
+
+        /* =========================================================
+           ERROR
+        ========================================================= */
+
+        function showError(message) {
+
+            const error =
+                document.getElementById(
+                    "error-message"
+                );
+
+
+            error.innerText =
+                message;
+
+
+            error.style.display =
+                "block";
+
+        }
+
+
+        function hideError() {
+
+            document.getElementById(
+                "error-message"
+            ).style.display =
+                "none";
+
+        }
+
+
+        /* =========================================================
+           CLOSE BREAKDOWN
+        ========================================================= */
+
+        function closeBreakdown() {
+
+            document.getElementById(
+                "raw-data-panel"
+            ).style.display =
+                "none";
+
+        }
+
+    </script>
+
+</body>
+
+</html>

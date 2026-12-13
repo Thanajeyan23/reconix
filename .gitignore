@@ -1,0 +1,19 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE directories
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sample data / exported reports (avoid committing sensitive spreadsheets)
+*.xlsx
+*.xls
+*.csv
+
+# Logs & temp files
+*.log
+*.tmp
